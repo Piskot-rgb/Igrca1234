@@ -1,0 +1,9 @@
+{
+  "name": "AirSmash",
+  "short_name": "AirSmash",
+  "start_url": "index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0C0F14",
+  "theme_color": "#0C0F14"
+}
