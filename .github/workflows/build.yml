@@ -1,0 +1,56 @@
+name: Build AirSmash APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Prepare Web Files and Build Setup
+        run: |
+          mkdir -p www assets
+          [ -f "index.html" ] && [ ! -f "www/index.html" ] && mv index.html www/
+          [ -f "manifest.json" ] && [ ! -f "www/manifest.json" ] && mv manifest.json www/
+          [ -f "icon.svg" ] && [ ! -f "www/icon.svg" ] && mv icon.svg www/
+          [ -f "icon.png" ] && [ ! -f "assets/icon.png" ] && cp icon.png assets/icon.png
+          [ -f "www/icon.png" ] && [ ! -f "assets/icon.png" ] && cp www/icon.png assets/icon.png
+          printf '{"appId":"com.airsmash.arcade","appName":"AirSmash","webDir":"www"}\n' > capacitor.config.json
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets --legacy-peer-deps
+          npx cap add android
+          if [ -f "www/icon.svg" ] && [ ! -f "assets/icon.png" ]; then
+            sudo apt-get update && sudo apt-get install -y librsvg2-bin
+            rsvg-convert -w 1024 -h 1024 www/icon.svg -o assets/icon.png
+          fi
+          if [ -f "assets/icon.png" ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            convert assets/icon.png -resize 1024x1024! PNG32:assets/icon.png
+            npx capacitor-assets generate --android
+          fi
+          npx cap sync android
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --max-workers=2 --no-daemon || (sleep 15 && ./gradlew assembleDebug --max-workers=2 --no-daemon)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirSmash-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
